@@ -12,16 +12,18 @@ HEIGHT = 650  # ゲームウィンドウの高さ
 FPS = 50  # 1秒あたりのフレーム数
 TILE = 40  # 地面や足場のタイル1枚の大きさ
 GROUND_Y = 530  # 高さ0の地面の表面のy座標
+FRAGILE_TIME = 30  # 崩れる足場に乗ってから，なくなるまでのフレーム数
 GRAVITY = 1  # 1フレームごとに増える落下速度
 MAX_FALL = 18  # 落下速度の上限
 COURSE_TIME = 240  # コースの制限時間（秒）
 FIRST_CREDIT = 1  # 最初に持っている単位（残機）の数
-COIN_PER_CREDIT = 100  # 1単位と交換されるコインの枚数
+COIN_PER_CREDIT = 50  # 1単位と交換されるコインの枚数
 
 WHITE = (255, 255, 255)
 BLACK = (26, 26, 26)
 BLUE = (0, 23, 193)
 SKY = (217, 230, 255)
+SUNSET = (255, 205, 160)
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
@@ -32,65 +34,91 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 CHUNK_WIDTH = 1200  # コースの部品1つの幅
 
 # コースの部品．xは部品の左端からの距離，高さは高さ0の地面からの距離で書く
-#   ground：（左端のx，右端のx，地面の高さ）　書いていない範囲は穴になる
-#   block ：（左端のx，上面の高さ，幅）　空中の足場
-#   coin  ：（左端のx，高さ，枚数）　横に40間隔で並べる
-#   credit：（x，高さ）　落ちている単位
-#   enemy ：x　見本の敵が立つ場所
+#   ground ：（左端のx，右端のx，地面の高さ）　書いていない範囲は穴になる
+#   block  ：（左端のx，上面の高さ，幅）　空中の足場
+#   fragile：（左端のx，上面の高さ，幅）　乗ると少しあとに崩れる足場
+#   spring ：（左端のx，置く高さ）　乗ると高く跳ぶジャンプ台
+#   coin   ：（左端のx，高さ，枚数）　横に40間隔で並べる
+#   credit ：（x，高さ）　落ちている単位
+#   enemy  ：（敵の名前，x，高さ）　名前はENEMY_CLASSESに書いたもの
 CHUNKS: dict[str, dict[str, list]] = {
-    "広場": {
+    "正門前": {  # 安全な場所で，移動とジャンプに慣れる
+        "ground": [(0, 760, 0), (760, 920, 40), (920, 1200, 0)],
+        "coin": [(480, 40, 4), (760, 90, 4)],
+    },
+    "ゴキブリ通り": {  # 足の速い敵．台の上に逃げてもよい
         "ground": [(0, 1200, 0)],
-        "coin": [(700, 40, 5)],
+        "block": [(360, 140, 200)],
+        "coin": [(380, 180, 4), (800, 40, 3)],
+        "enemy": [("gokiburi", 1000, 0)],
     },
-    "平地": {
+    "くぼみと穴": {  # 落ちても平気なくぼみで練習してから，本物の穴を跳ぶ
+        "ground": [(0, 280, 0), (280, 400, -80), (400, 760, 0), (880, 1200, 0)],
+        "coin": [(280, 130, 3), (760, 160, 3)],
+    },
+    "蜂の飛び石": {  # 高さの違う島を渡る
+        "ground": [(0, 240, 0), (360, 600, 40), (720, 920, 80), (1040, 1200, 0)],
+        "coin": [(250, 170, 3), (610, 210, 3)],
+        "enemy": [("hachi", 760, 210)],
+    },
+    "二階建て": {  # 上の道は単位があるが，床が崩れる．下の道は安全だが敵が走る
         "ground": [(0, 1200, 0)],
-        "coin": [(260, 40, 4), (560, 150, 4)],
-        "enemy": [900],
+        "block": [(160, 140, 120), (360, 280, 120), (800, 280, 120)],
+        "fragile": [(520, 280, 80), (680, 280, 80)],
+        "coin": [(360, 320, 3), (520, 330, 2), (680, 330, 2)],
+        "credit": [(860, 320)],
+        "enemy": [("gokiburi", 1150, 0)],
     },
-    "段差": {
-        "ground": [(0, 400, 0), (400, 800, 80), (800, 1200, 0)],
-        "coin": [(460, 120, 6)],
-        "enemy": [720],
-    },
-    "穴": {
-        "ground": [(0, 520, 0), (640, 1200, 0)],
-        "coin": [(520, 160, 4), (840, 40, 4)],
-        "enemy": [1100],
-    },
-    "二つの穴": {
-        "ground": [(0, 360, 0), (480, 760, 0), (880, 1200, 0)],
-        "coin": [(360, 160, 4), (760, 160, 4)],
-    },
-    "足場": {
+    "蜘蛛の門": {  # 蜘蛛が上がった瞬間に，下を走り抜ける
         "ground": [(0, 1200, 0)],
-        "block": [(280, 140, 200), (560, 280, 240)],
-        "coin": [(300, 180, 4), (580, 320, 6)],
-        "enemy": [1040],
+        "coin": [(560, 40, 3), (940, 40, 3)],
+        "enemy": [("kumo", 440, 0), ("kumo", 820, 0)],
     },
-    "階段": {
-        "ground": [(0, 280, 0), (280, 480, 80), (480, 720, 160), (720, 920, 80), (920, 1200, 0)],
-        "coin": [(520, 200, 5)],
-        "enemy": [860],
+    "崩れる廊下": {  # 立ち止まると落ちる
+        "ground": [(0, 280, 0), (960, 1200, 0)],
+        "fragile": [(320, 40, 120), (520, 80, 120), (720, 40, 160)],
+        "coin": [(330, 100, 3), (530, 140, 3), (740, 100, 3)],
     },
-    "広い穴": {
-        "ground": [(0, 400, 0), (880, 1200, 0)],
-        "block": [(480, 40, 120), (680, 40, 120)],
-        "coin": [(500, 90, 3), (700, 90, 3)],
-    },
-    "高い所の単位": {
+    "学務課前": {  # 中間地点．ここには敵を出さない
         "ground": [(0, 1200, 0)],
-        "block": [(200, 140, 120), (400, 280, 120), (720, 280, 80)],
-        "coin": [(220, 180, 3), (420, 320, 3)],
-        "credit": [(760, 310)],
-        "enemy": [1000],
+        "coin": [(620, 40, 4)],
+    },
+    "ヘビの丘": {  # 毒をよけながら，丘を登る
+        "ground": [(0, 240, 0), (240, 440, 80), (440, 800, 160), (800, 960, 80), (960, 1200, 0)],
+        "coin": [(280, 120, 3), (840, 120, 2)],
+        "enemy": [("hebi", 720, 160)],
+    },
+    "熊の檻": {  # 倒せない熊．ジャンプ台か足場で上を通る
+        "ground": [(0, 1200, 0)],
+        "block": [(320, 140, 120), (480, 220, 440)],
+        "spring": [(200, 0)],
+        "coin": [(520, 260, 8)],
+        "enemy": [("kuma", 700, 0)],
+    },
+    "大ジャンプ": {  # ジャンプ台で，高い崖へ跳び移る
+        "ground": [(0, 320, 0), (480, 800, 160), (800, 1200, 0)],
+        "spring": [(260, 0)],
+        "coin": [(340, 300, 4), (600, 200, 3)],
+        "enemy": [("hachi", 1150, 130)],
+    },
+    "カマキリの階段": {  # 飛んでくる鎌を跳びこえながら登る
+        "ground": [(0, 320, 0), (320, 520, 40), (520, 720, 80), (840, 1200, 0)],
+        "coin": [(340, 90, 3), (540, 130, 3), (720, 230, 3)],
+        "enemy": [("kamakiri", 1040, 0)],
+    },
+    "最後の直線": {  # 教授室の前
+        "ground": [(0, 1200, 0)],
+        "block": [(280, 140, 160)],
+        "coin": [(280, 180, 4)],
+        "enemy": [("gokiburi", 720, 0)],
     },
 }
 
-# 区間ごとの部品の並び．各区間の最初の部品は，建物を置くので必ず「広場」にする
-# 部品は全部で13個．止まらずに進むと，約1分で教授室に着く
+# 区間ごとの部品の並び．部品は全部で13個で，止まらずに進むと約1分で教授室に着く
+# 各区間の最初の部品には建物が立つので，左端から420までは平らにしておく
 COURSE: list[list[str]] = [
-    ["広場", "平地", "段差", "穴", "足場", "高い所の単位", "二つの穴"],  # 正門→学務課
-    ["広場", "階段", "広い穴", "足場", "穴", "広場"],  # 学務課→教授室
+    ["正門前", "ゴキブリ通り", "くぼみと穴", "蜂の飛び石", "二階建て", "蜘蛛の門", "崩れる廊下"],
+    ["学務課前", "ヘビの丘", "熊の檻", "大ジャンプ", "カマキリの階段", "最後の直線"],
 ]
 PLACES = ["正門", "学務課"]  # 各区間の始まりにある場所
 CHECKPOINT = "学務課"  # 中間地点にする場所（ここだけ）
@@ -178,7 +206,9 @@ class Stage:
         self.blocks: list[pg.Rect] = []  # 空中の足場
         self.coin_places: list[tuple[int, int]] = []  # コインの中心座標
         self.credit_places: list[tuple[int, int]] = []  # 落ちている単位の中心座標
-        self.enemy_places: list[int] = []  # 見本の敵のx座標
+        self.fragiles: list[pg.Rect] = []  # 乗ると崩れる足場
+        self.springs: list[pg.Rect] = []  # ジャンプ台
+        self.enemy_places: list[tuple[str, int, int]] = []  # 敵の名前と，足もとの座標
         self.place_xs: list[int] = []  # PLACESの各場所のx座標
         self.scroll = 0  # 画面の左端が，コースのどこにあるか
 
@@ -189,7 +219,9 @@ class Stage:
                 self.add_chunk(CHUNKS[name], left)
                 left += CHUNK_WIDTH
         self.width = left  # コース全体の幅
-        self.solids = self.grounds + self.blocks  # 通り抜けられないもの
+        self.solids: list[pg.Rect] = []  # 通り抜けられないもの
+        self.breaking: dict[int, int] = {}  # 崩れかけの足場の番号と，残りフレーム数
+        self.reset()
         self.start_x = 120  # 主人公のスタート地点
         self.goal_x = self.width - 300  # 教授室の扉のx座標
         self.check_x = self.place_xs[PLACES.index(CHECKPOINT)] + 240  # 中間地点（建物の前）のx座標
@@ -210,8 +242,19 @@ class Stage:
                 self.coin_places.append((left+x+20+i*40, GROUND_Y-high))
         for x, high in chunk.get("credit", []):
             self.credit_places.append((left+x, GROUND_Y-high))
-        for x in chunk.get("enemy", []):
-            self.enemy_places.append(left+x)
+        for x, high, width in chunk.get("fragile", []):
+            self.fragiles.append(pg.Rect(left+x, GROUND_Y-high, width, 32))
+        for x, high in chunk.get("spring", []):
+            self.springs.append(pg.Rect(left+x, GROUND_Y-high-24, 48, 24))
+        for name, x, high in chunk.get("enemy", []):
+            self.enemy_places.append((name, left+x, GROUND_Y-high))
+
+    def reset(self):
+        """
+        崩れた足場を，すべて元に戻す
+        """
+        self.breaking = {}
+        self.solids = self.grounds + self.blocks + self.fragiles
 
     def get_ground_y(self, x: int) -> int:
         """
@@ -226,18 +269,32 @@ class Stage:
 
     def update(self, player: "Player"):
         """
-        主人公が画面の左から3分の1に来るように，画面をスクロールさせる
+        主人公が画面の左から3分の1に来るようにスクロールさせ，コースの仕掛けを動かす
         引数 player：主人公
         """
         self.scroll = player.rect.centerx - WIDTH//3
         self.scroll = max(0, min(self.scroll, self.width-WIDTH))  # コースの外は映さない
+
+        for spring in self.springs:
+            if player.vy >= 0 and player.rect.colliderect(spring):
+                player.vy = -player.spring_power
+                play_sound("spring")
+
+        for i, rect in enumerate(self.fragiles):
+            if i in self.breaking:
+                self.breaking[i] -= 1
+                if self.breaking[i] == 0:  # 時間が来たら，足場でなくなる
+                    self.solids.remove(rect)
+            elif player.on_ground and rect.colliderect(player.rect.move(0, 1)):
+                self.breaking[i] = FRAGILE_TIME
 
     def draw(self, screen: pg.Surface):
         """
         背景，建物，地面，足場のうち，画面に入っているものだけを描く
         引数 screen：画面Surface
         """
-        screen.fill(SKY)
+        rate = self.scroll/(self.width-WIDTH)  # 進むほど，空を夕焼けの色に近づける
+        screen.fill([round(a+(b-a)*rate) for a, b in zip(SKY, SUNSET)])
         far = self.scroll*3//10  # 遠くの校舎は，ゆっくり動かして奥行きを出す
         for i in range(far//260, (far+WIDTH)//260+1):
             high = 180 + i*70 % 130  # 校舎ごとに高さを変える
@@ -262,6 +319,16 @@ class Stage:
                     screen.blit(top_img, (x-self.scroll, rect.top))
                     for y in range(rect.top+TILE, rect.bottom, TILE):
                         screen.blit(under_img, (x-self.scroll, y))
+
+        for spring in self.springs:
+            screen.blit(load_image("spring"), spring.move(-self.scroll, 0))
+        for i, rect in enumerate(self.fragiles):
+            left = self.breaking.get(i, FRAGILE_TIME)
+            if left <= 0:
+                continue
+            shake = left % 4 - 2 if left < FRAGILE_TIME else 0  # 崩れる前に，左右に揺らす
+            for x in range(rect.left, rect.right, TILE):
+                screen.blit(load_image("fragile"), (x-self.scroll+shake, rect.top))
 
     def draw_building(self, screen: pg.Surface, name: str, x: int):
         """
@@ -298,7 +365,7 @@ class Status:
 
     def add_coin(self, num: int):
         """
-        コインを増やす．100枚集まったら1単位と交換する
+        コインを増やす．50枚集まったら1単位と交換する
         引数 num：増やす枚数
         """
         self.coin += num
@@ -396,6 +463,7 @@ class Player(Body):
     height = 90  # 画像を表示する高さ
     jump_power = 20  # ジャンプの強さ
     bounce_power = 14  # 敵を踏んだときに跳ね返る強さ
+    spring_power = 27  # ジャンプ台で跳ぶ強さ
 
     def __init__(self, x: int, stage: Stage):
         """
@@ -411,6 +479,7 @@ class Player(Body):
         self.dire = +1  # 向き（右：+1／左：-1）
         self.step = 0  # 走った長さ（足を動かすのに使う）
         self.missed = False  # ミスしたか
+        self.old_bottom = self.rect.bottom  # 1フレーム前の足もとのy座標
 
     def jump(self):
         """
@@ -427,7 +496,7 @@ class Player(Body):
         引数 enemy：ぶつかっている敵
         戻り値：踏んでいればTrue，横や下から当たっていればFalse
         """
-        return self.vy > 0 and self.rect.bottom <= enemy.rect.centery
+        return self.old_bottom < self.rect.bottom and self.old_bottom <= enemy.rect.centery
 
     def miss(self):
         """
@@ -450,6 +519,7 @@ class Player(Body):
             self.rect.y += self.vy
             return
 
+        self.old_bottom = self.rect.bottom
         self.vx = self.speed*(key_lst[pg.K_RIGHT]-key_lst[pg.K_LEFT])
         self.move(stage)
         self.rect.clamp_ip((0, -HEIGHT, stage.width, HEIGHT*3))  # コースの左右の端で止める
@@ -476,22 +546,21 @@ class Enemy(Body):
     """
     can_stomp = True  # 踏んで倒せるか
 
-    def __init__(self, name: str, x: int, stage: Stage):
+    def __init__(self, name: str, midbottom: tuple[int, int]):
         """
         引数1 name：画像と声のファイル名（fig/name.png と sound/name_番号.mp3）
-        引数2 x：最初に立つ場所のx座標
-        引数3 stage：コース
+        引数2 midbottom：最初の足もとの座標
         """
         img = load_image(name)
         size = (img.get_width()-20, img.get_height()-10)  # 見た目より少し小さい当たり判定
-        super().__init__(img, size, (x, stage.get_ground_y(x)))
+        super().__init__(img, size, midbottom)
         self.name = name
         self.vx = -2
         self.active = False  # 画面に登場したか
 
     def update(self, stage: Stage, player: Player):
         """
-        画面に入ったら声を出して歩き始め，壁にぶつかったら向きを変える
+        画面に入ったら声を出して動き始め，画面から大きく外れたら消える
         引数1 stage：コース
         引数2 player：主人公（追いかける敵などで使う）
         """
@@ -500,11 +569,19 @@ class Enemy(Body):
                 return
             self.active = True
             play_sound(self.name)
+        self.act(stage, player)
+        if self.rect.top > HEIGHT or self.rect.right < stage.scroll-WIDTH:
+            self.kill()  # 穴に落ちた敵と，はるか後ろの敵は消す
+
+    def act(self, stage: Stage, player: Player):
+        """
+        1フレームぶんの動き．親クラスでは，歩いて，壁にぶつかったら向きを変える
+        引数1 stage：コース
+        引数2 player：主人公
+        """
         self.move(stage)
         if self.hit_wall:
             self.vx *= -1
-        if self.rect.top > HEIGHT or self.rect.right < stage.scroll-WIDTH:
-            self.kill()  # 穴に落ちた敵と，はるか後ろの敵は消す
 
     def stomped(self, player: Player, status: Status):
         """
@@ -600,27 +677,205 @@ class Credit(Item):
 
 
 # ============================================================
-# 担当：メンバーA　ぶつかるとミスになる敵
+# 敵キャラ
 # ============================================================
-def make_miss_enemies(stage: Stage) -> list[Enemy]:
+class Gokiburi(Enemy):
     """
-    ぶつかるとミスになる敵を，コースに並べる関数
+    ゴキブリに関するクラス：地面を高速で走る
+    """
+    def __init__(self, midbottom: tuple[int, int]):
+        """
+        引数 midbottom：最初の足もとの座標
+        """
+        super().__init__("gokiburi", midbottom)
+        self.vx = -7
+
+
+class Hachi(Enemy):
+    """
+    蜂に関するクラス：波のように上下しながら飛んでくる
+    """
+    def __init__(self, midbottom: tuple[int, int]):
+        """
+        引数 midbottom：波の中心の座標
+        """
+        super().__init__("hachi", midbottom)
+        self.base_y = midbottom[1]
+        self.tmr = 0
+
+    def act(self, stage: Stage, player: Player):
+        """
+        左へ飛びながら，サインカーブで上下する
+        引数1 stage：コース
+        引数2 player：主人公
+        """
+        self.tmr += 1
+        self.rect.x -= 3
+        self.rect.bottom = self.base_y + round(60*math.sin(self.tmr/16))
+
+
+class Kumo(Enemy):
+    """
+    蜘蛛に関するクラス：糸にぶら下がって上下する
+    """
+    def __init__(self, midbottom: tuple[int, int]):
+        """
+        引数 midbottom：いちばん下に降りたときの足もとの座標
+        """
+        super().__init__("kumo", (midbottom[0], midbottom[1]-250))
+        self.low_y = midbottom[1]
+        self.tmr = 0
+
+    def act(self, stage: Stage, player: Player):
+        """
+        地面のすぐ上と，主人公が下を通れる高さの間を行き来する
+        引数1 stage：コース
+        引数2 player：主人公
+        """
+        self.tmr += 1
+        self.rect.bottom = self.low_y - 130 - round(120*math.cos(self.tmr/22))
+
+    def draw(self, screen: pg.Surface, scroll: int):
+        """
+        糸と蜘蛛を描く
+        引数1 screen：画面Surface
+        引数2 scroll：スクロール量
+        """
+        x = self.rect.centerx - scroll
+        pg.draw.line(screen, (118, 118, 118), (x, 56), (x, self.rect.top), 3)
+        super().draw(screen, scroll)
+
+
+class Kuma(Enemy):
+    """
+    熊に関するクラス：踏んでも倒せない．決まった範囲をゆっくり歩く
+    """
+    can_stomp = False
+
+    def __init__(self, midbottom: tuple[int, int]):
+        """
+        引数 midbottom：最初の足もとの座標
+        """
+        super().__init__("kuma", midbottom)
+        self.vx = -1
+        self.home_x = midbottom[0]
+
+    def act(self, stage: Stage, player: Player):
+        """
+        最初の場所から左右150の範囲を往復する
+        引数1 stage：コース
+        引数2 player：主人公
+        """
+        self.move(stage)
+        if self.rect.centerx < self.home_x-150:
+            self.vx = 1
+        elif self.rect.centerx > self.home_x+150:
+            self.vx = -1
+        self.image = pg.transform.flip(load_image(self.name), self.vx > 0, False)
+
+
+class Shot(Enemy):
+    """
+    敵が飛ばす鎌と毒の玉に関するクラス
+    """
+    can_stomp = False
+
+    def __init__(self, name: str, center: tuple[int, int], speed: tuple[int, int], gravity: int):
+        """
+        引数1 name：画像ファイル名
+        引数2 center：飛び始める座標
+        引数3 speed：横と縦の速度
+        引数4 gravity：1フレームごとに増える落下速度（0ならまっすぐ飛ぶ）
+        """
+        super().__init__(name, center)
+        self.rect.center = center
+        self.vx, self.vy = speed
+        self.gravity = gravity
+        self.tmr = 0
+
+    def act(self, stage: Stage, player: Player):
+        """
+        回りながら飛び，地面や壁に当たったら消える
+        引数1 stage：コース
+        引数2 player：主人公
+        """
+        self.tmr += 1
+        self.vy += self.gravity
+        self.rect.move_ip(self.vx, self.vy)
+        self.image = pg.transform.rotate(load_image(self.name), self.tmr//5*90)
+        if self.rect.collidelist(stage.solids) >= 0 or self.rect.right < stage.scroll:
+            self.kill()
+
+
+class Kamakiri(Enemy):
+    """
+    カマキリに関するクラス：その場から，鎌をまっすぐ飛ばす
+    """
+    interval = 90  # 鎌を飛ばす間隔（フレーム数）
+
+    def __init__(self, midbottom: tuple[int, int]):
+        """
+        引数 midbottom：立つ場所の座標
+        """
+        super().__init__("kamakiri", midbottom)
+        self.tmr = 0
+
+    def act(self, stage: Stage, player: Player):
+        """
+        主人公のいる方を向いて，決まった間隔で鎌を飛ばす
+        引数1 stage：コース
+        引数2 player：主人公
+        """
+        self.tmr += 1
+        dire = -1 if player.rect.centerx < self.rect.centerx else 1
+        self.image = pg.transform.flip(load_image(self.name), dire > 0, False)
+        if self.tmr % self.interval == 0:
+            self.groups()[0].add(Shot("kama", self.rect.center, (5*dire, 0), 0))
+
+
+class Hebi(Enemy):
+    """
+    ヘビに関するクラス：その場から，毒の玉を山なりに吐く
+    """
+    interval = 100  # 毒を吐く間隔（フレーム数）
+
+    def __init__(self, midbottom: tuple[int, int]):
+        """
+        引数 midbottom：いる場所の座標
+        """
+        super().__init__("hebi", midbottom)
+        self.tmr = 0
+
+    def act(self, stage: Stage, player: Player):
+        """
+        主人公のいる方を向いて，決まった間隔で毒を吐く
+        引数1 stage：コース
+        引数2 player：主人公
+        """
+        self.tmr += 1
+        dire = -1 if player.rect.centerx < self.rect.centerx else 1
+        self.image = pg.transform.flip(load_image(self.name), dire > 0, False)
+        if self.tmr % self.interval == 0:
+            self.groups()[0].add(Shot("doku", self.rect.midtop, (6*dire, -14), 1))
+
+
+ENEMY_CLASSES: dict[str, type[Enemy]] = {  # CHUNKSに書く名前と，敵のクラスの辞書
+    "gokiburi": Gokiburi,
+    "kamakiri": Kamakiri,
+    "hachi": Hachi,
+    "kumo": Kumo,
+    "kuma": Kuma,
+    "hebi": Hebi,
+}
+
+
+def make_enemies(stage: Stage) -> list[Enemy]:
+    """
+    コースに出てくる敵をすべて作る関数
     引数 stage：コース
     戻り値：敵のリスト
     """
-    return []
-
-
-# ============================================================
-# 担当：メンバーB　じゃまをしてくる敵
-# ============================================================
-def make_trouble_enemies(stage: Stage) -> list[Enemy]:
-    """
-    じゃまをしてくる敵を，コースに並べる関数
-    引数 stage：コース
-    戻り値：敵のリスト
-    """
-    return []
+    return [ENEMY_CLASSES[name]((x, y)) for name, x, y in stage.enemy_places]
 
 
 # ============================================================
@@ -735,6 +990,7 @@ def play_course(screen: pg.Surface) -> str:
                     status.credit -= 1
                     if status.credit <= 0:
                         return "credit"
+                    stage.reset()
                     player = Player(respawn_x, stage)
                     stage.update(player)
                     enemies = pg.sprite.Group(make_enemies(stage))
@@ -775,16 +1031,6 @@ def play_course(screen: pg.Surface) -> str:
 # ============================================================
 # 全体の流れ
 # ============================================================
-def make_enemies(stage: Stage) -> list[Enemy]:
-    """
-    コースに出てくる敵をすべて作る関数
-    引数 stage：コース
-    戻り値：敵のリスト
-    """
-    samples = [Enemy("enemy_sample", x, stage) for x in stage.enemy_places]  # 見本の敵
-    return samples + make_miss_enemies(stage) + make_trouble_enemies(stage)
-
-
 def main():
     """
     タイトル，コース，ボス戦を順番に表示する関数
