@@ -177,9 +177,6 @@
 * プルリクは1人ずつマージし，そのたびに`git pull`して動作を確かめる
 * 既存のゲームの絵や曲，会社や大学のロゴは使わない
 
-### 使わないファイル
-* `genkai4ryu.py`と`kokaton_defense.py`は，前の企画のもの．このゲームでは使わない
-
 ### 使っている素材
 * フォント：Noto Sans JP（`font/OFL.txt`のSIL Open Font License 1.1に従って同梱）
 * 共通基本機能のコードとシイタケの絵は，生成AI（Claude）を使って作成した
